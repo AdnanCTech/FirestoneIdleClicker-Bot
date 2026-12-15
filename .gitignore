@@ -8,3 +8,4 @@ bot.log
 build/
 dist/
 state.json
+pytest-of-*/
