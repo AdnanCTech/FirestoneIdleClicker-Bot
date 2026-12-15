@@ -2,7 +2,7 @@ from conftest import blank, paint
 
 from firestone_clicker import atlas, loop
 from firestone_clicker.config import Config
-from firestone_clicker.ctx import FakeCtx
+from firestone_clicker.ctx import FakeCtx, UserActive
 
 
 def _home_ok():
@@ -45,13 +45,17 @@ def test_feature_exception_is_contained(monkeypatch):
     assert any("a failed" in m for m in c.logs)
 
 
-def test_loop_exits_after_three_home_failures(monkeypatch):
+def test_loop_keeps_going_when_main_is_not_reached(monkeypatch):
     monkeypatch.setattr(loop, "FEATURES", [])
     cfg = Config()
     cfg.delay_s = 0
+    cycles = []
     c = FakeCtx([blank()] * 200)
-    loop.main(c, cfg, once=None)
-    assert c.logs[-1].startswith("exit: go_home failed 3")
+    # five cycles stuck, then the window check ends the run
+    ok = loop.main(c, cfg, once=None, window_ok=lambda: cycles.append(1) or len(cycles) <= 5)
+    assert ok is False and c.logs[-1].startswith("exit: game window")
+    assert sum("trying again next cycle" in m for m in c.logs) == 5
+    assert len(c.saved) == 1  # one capture for the streak
 
 
 def test_main_exits_when_window_check_fails(monkeypatch):
@@ -64,11 +68,22 @@ def test_main_exits_when_window_check_fails(monkeypatch):
     assert calls == [] and c.logs[-1].startswith("exit: game window")
 
 
-def test_main_returns_false_after_home_failures(monkeypatch):
-    monkeypatch.setattr(loop, "FEATURES", [])
+def test_pauses_for_a_person_then_starts_the_cycle_again(monkeypatch):
+    calls = []
+
+    def a(c, f):
+        calls.append("a")
+        if len(calls) == 1:
+            raise UserActive()
+
+    monkeypatch.setattr(loop, "FEATURES", [("a", a)])
     cfg = Config()
-    cfg.delay_s = 0
-    assert loop.main(FakeCtx([blank()] * 200), cfg, once=None) is False
+    cfg.features["a"] = True
+    c = FakeCtx([_home_ok()] * 20)
+    assert loop.main(c, cfg, once="a") is True
+    assert calls == ["a", "a"]
+    assert c.idle_waits == [loop.IDLE_RESUME_S]
+    assert any("someone is using the PC" in m for m in c.logs)
 
 
 def test_main_returns_true_after_once(monkeypatch):

@@ -428,3 +428,12 @@ ORACLE_MARKET_TAB = Point(828, 771)
 ORACLE_MARKET_OPEN = Probe(160, 201, 180, 221, 0x23354A, 20, "oracle_market_open")  # navy side panel
 ORACLE_GIFT_BAND = (560, 771, 830, 826)
 ORACLE_GIFT_MIN_W = 150
+
+# Startup (after the bot launched the game). Measured live 2026-11-20: the splash lasts under
+# 20 s, then an "Offline progress" popup with no X covers the main screen until its green Claim
+# (833..1086 x 856..937) is pressed. The claim is free.
+OFFLINE_OPEN = Probe(375, 320, 395, 400, 0xDCC0A5, 8, "offline_open")  # cream popup body
+OFFLINE_CLAIM_BAND = (800, 830, 1120, 960)
+OFFLINE_CLAIM_MIN_W = 150
+STARTUP_TRIES = 6
+STARTUP_RETRY_MS = 5000

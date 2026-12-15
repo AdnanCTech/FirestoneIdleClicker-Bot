@@ -18,6 +18,15 @@ class Stopped(Exception):
     pass
 
 
+class UserActive(Exception):
+    """Someone used the mouse or keyboard since the bot's last input."""
+
+
+# Windows counts the bot's own clicks as input too, so only input this long after the bot's
+# last one is taken as a person: it covers the delay before Windows stamps a sent click.
+USER_MARGIN_MS = 1000
+
+
 class Ctx:
     dry_run: bool = False
 
@@ -45,6 +54,10 @@ class Ctx:
     def sleep(self, ms: float) -> None:
         raise NotImplementedError
 
+    def wait_idle(self, s: int) -> None:
+        """Block until nobody has touched the mouse or keyboard for `s` seconds."""
+        raise NotImplementedError
+
     def log(self, msg: str) -> None:
         log.info(msg)
 
@@ -57,20 +70,24 @@ class LiveCtx(Ctx):
         self._sct = None
         self._mouse = None
         self._kb = None
+        self._mine = win.tick_ms()  # when the bot last sent input
 
     def attach(self, client: win.Rect) -> None:
         self.offset = (client[0] - atlas.REF_ORIGIN[0], client[1] - atlas.REF_ORIGIN[1])
 
-    @classmethod
-    def connect(cls, dry_run: bool = False) -> "LiveCtx":
-        """Find, focus and maximize the game, then return a context bound to its client area."""
+    def bind(self) -> None:
+        """Find, focus and maximize the game and aim this context at its client area."""
         hwnd = win.find_game_window()
         if hwnd is None:
             raise win.BadWindow("Firestone.exe window not found")
         win.activate(hwnd)
+        self.hwnd = hwnd
+        self.attach(win.maximize(hwnd))
+
+    @classmethod
+    def connect(cls, dry_run: bool = False) -> "LiveCtx":
         ctx = cls(dry_run=dry_run)
-        ctx.hwnd = hwnd
-        ctx.attach(win.maximize(hwnd))
+        ctx.bind()
         return ctx
 
     def save_png(self, path: str) -> None:
@@ -105,26 +122,51 @@ class LiveCtx(Ctx):
     def _keyobj(self, name: str):
         return getattr(self._Key, name) if len(name) > 1 else name
 
+    def _check_user(self) -> None:
+        if self.stop.is_set():
+            raise Stopped()
+        if win.ms_between(self._mine, win.last_input_ms()) > USER_MARGIN_MS:
+            raise UserActive()
+
+    def _sent(self) -> None:
+        self._mine = win.tick_ms()
+
+    def wait_idle(self, s: int) -> None:
+        while (idle := win.ms_between(win.last_input_ms(), win.tick_ms())) < s * 1000:
+            self.sleep(s * 1000 - idle)  # wakes when s seconds would have passed since that input
+        self._sent()  # the person's input is now old news
+
     def move(self, x: int, y: int) -> None:
         if self.dry_run:
             self.log(f"dry: move {x},{y}")
             return
         m, _ = self._devices()
+        self._check_user()
         m.position = self._screen(x, y)
+        self._sent()
 
     def click(self, x: int, y: int) -> None:
         if self.dry_run:
             self.log(f"dry: click {x},{y}")
             return
         m, _ = self._devices()
+        self._check_user()
         m.position = self._screen(x, y)
         m.click(self._Button.left)
+        self._sent()
 
     def drag(self, x1: int, y1: int, x2: int, y2: int) -> None:
         if self.dry_run:
             self.log(f"dry: drag {x1},{y1} -> {x2},{y2}")
             return
         m, _ = self._devices()
+        self._check_user()
+        try:
+            self._drag(m, x1, y1, x2, y2)
+        finally:
+            self._sent()
+
+    def _drag(self, m, x1: int, y1: int, x2: int, y2: int) -> None:
         m.position = self._screen(x1, y1)
         time.sleep(0.15)
         m.press(self._Button.left)
@@ -141,19 +183,23 @@ class LiveCtx(Ctx):
             self.log(f"dry: key {name}")
             return
         _, kb = self._devices()
+        self._check_user()
         kb.tap(self._keyobj(name))
+        self._sent()
 
     def key_hold(self, name: str, ms: int) -> None:
         if self.dry_run:
             self.log(f"dry: hold {name} {ms}ms")
             return
         _, kb = self._devices()
+        self._check_user()
         k = self._keyobj(name)
         kb.press(k)
         try:
             self.sleep(ms)
         finally:
             kb.release(k)
+            self._sent()
 
     def sleep(self, ms: float) -> None:
         end = time.monotonic() + ms / 1000
@@ -181,6 +227,7 @@ class FakeCtx(Ctx):
         self.sleeps: list[float] = []
         self.logs: list[str] = []
         self.saved: list[str] = []
+        self.idle_waits: list[int] = []
 
     def grab(self, rect: Rect) -> np.ndarray:
         x1, y1, x2, y2 = rect
@@ -207,6 +254,9 @@ class FakeCtx(Ctx):
 
     def sleep(self, ms: float) -> None:
         self.sleeps.append(ms)
+
+    def wait_idle(self, s: int) -> None:
+        self.idle_waits.append(s)
 
     def log(self, msg: str) -> None:
         self.logs.append(msg)

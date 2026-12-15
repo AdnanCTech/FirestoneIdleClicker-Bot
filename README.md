@@ -32,13 +32,15 @@ Then it pauses (60 seconds by default) and goes again.
 ## Requirements
 
 - Windows 10 or 11.
-- Firestone from Epic or Steam, already running, in English.
+- Firestone from Epic or Steam, in English. With the Epic version the bot starts the game
+  itself when it is not running, and starts it again after a crash; the Steam version has to
+  be running already.
 - A 1920x1080 monitor at 100% display scaling. The bot maximizes the game window itself.
 - The classic hero menu (the one opened with the U key). The "new adventure" layout with hero
   cards along the bottom is not supported.
 - Account level 200 or higher so every feature is unlocked.
 
-The bot refuses to start, with a message saying why, when the game is not running or the
+The bot refuses to start, with a message saying why, when the game cannot be started or the
 window is not 1920x1080.
 
 ## Install and run
@@ -51,8 +53,9 @@ window is not 1920x1080.
    goes to `bot.log` next to the exe.
 5. Stop it with Win+Esc or Ctrl+C in the console.
 
-The bot owns the mouse and keyboard while it runs. Do not use the PC for something else at the
-same time: keystrokes meant for the game would land in whatever window you clicked.
+When you use the mouse or keyboard, the bot notices before its next click, pauses, and carries on
+after 5 minutes without input (it brings the game back to the front first). It can still get one
+click in while you reach for the mouse, so stop it with Win+Esc for longer sessions.
 
 `settings.toml` controls which features run, which hero slots, alchemist experiments or tree
 nodes to use, which guardian to train, the arena opponent, the hours for the once-a-day
@@ -75,7 +78,7 @@ library used for the Win+Esc stop key. If that worries you, the source is right 
   `pickaxes`, `daily_missions`, `campaign_loot`, `engineer`, `market`, `oracle_gift`. `--once` ignores `run_at` and `every_h`.
 - `FirestoneClicker.exe --dry-run` runs one cycle without clicking anything.
 - When a feature fails the bot saves a screenshot in `diag/` and carries on. If it cannot get
-  back to the main screen three cycles in a row it stops.
+  back to the main screen it tries again next cycle.
 
 ## Running from source
 

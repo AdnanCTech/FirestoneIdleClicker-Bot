@@ -9,6 +9,10 @@ DEFAULT_SETTINGS = """\
 # Pause between cycles in seconds. A full cycle with everything on takes a minute or two.
 delay_s = 60
 
+# If the game is not running (or crashes), the bot starts it through the Epic launcher and
+# waits this many seconds for it to load before touching it.
+launch_wait_s = 30
+
 # Which automations run each cycle.
 [features]
 expeditions = true

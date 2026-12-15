@@ -1,5 +1,9 @@
 # Pause between cycles in seconds. A full cycle with everything on takes several minutes.
-delay_s = 60
+delay_s = 300
+
+# If the game is not running (or crashes), the bot starts it through the Epic launcher and
+# waits this many seconds for it to load before touching it.
+launch_wait_s = 30
 
 # Which automations run each cycle.
 [features]
@@ -12,6 +16,13 @@ research = true
 heroes = true
 guardian = true
 oracle = true
+arena = true
+pickaxes = true
+daily_missions = true
+campaign_loot = true
+engineer = true
+market = true
+oracle_gift = true
 
 # Which alchemist experiments to start.
 [alchemist]
@@ -31,9 +42,41 @@ special = true
 
 # Magic Quarter: evolve when the red dot shows, train guardian number train_target (1 to 4).
 [guardian]
-evolve = true
+evolve = false
 train = true
 train_target = 3
+
+# Arena of Kings: which opponent to fight, 1 (strongest) to 3 (weakest). Attempts reset once a
+# day, so the arena is visited once after each hour in run_at (24h clock) and skipped otherwise.
+[arena]
+opponent = 2
+run_at = [1, 13]
+
+# Free pickaxes from the guild market's Supplies tab. They pile up and one Claim takes them all,
+# so a visit after each hour in run_at is enough.
+[pickaxes]
+run_at = [1, 13]
+
+# Daily missions (Campaign): both Dungeon fights and every Liberation card, once per window.
+[daily_missions]
+run_at = [1, 13]
+
+# Campaign "Next loot" chest: fills every 6 hours from the claim and does not stack. The bot
+# waits every_h hours after its last claim, then checks every cycle until the Claim is green.
+[campaign_loot]
+every_h = 6
+
+# Engineer "Tools production" Claim: also 6 hours from the claim, same rule as campaign_loot.
+[engineer]
+every_h = 6
+
+# Market: free Mystery box on the first tab and the daily Check In on the calendar tab.
+[market]
+run_at = [1, 13]
+
+# Oracle's gift: the free card on the Oracle's Market tab.
+[oracle_gift]
+run_at = [1, 13]
 
 # Personal tree nodes to upgrade.
 [ptree]

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from firestone_clicker import nav, schedule
 from firestone_clicker.config import Config
-from firestone_clicker.ctx import Ctx, Stopped
+from firestone_clicker.ctx import Ctx, Stopped, UserActive
 from firestone_clicker.features import (
     alchemist,
     arena,
@@ -59,7 +59,9 @@ INTERVAL: dict[str, Callable[[Config], int]] = {
     "campaign_loot": lambda cfg: cfg.campaign_loot_every_h,
     "engineer": lambda cfg: cfg.engineer_every_h,
 }
-MAX_HOME_FAILURES = 3
+
+
+IDLE_RESUME_S = 300
 
 
 def enabled(name: str, cfg: Config) -> bool:
@@ -100,7 +102,7 @@ def run_cycle(
         try:
             if feature(ctx, cfg) is True and mark is not None and state is not None:
                 state.mark(name, mark)
-        except Stopped:
+        except (Stopped, UserActive):
             raise
         except Exception:
             ctx.log(f"{name} failed:\n{traceback.format_exc()}")
@@ -120,21 +122,37 @@ def main(
     window_ok: Callable[[], bool] = lambda: True,
     state: schedule.State | None = None,
 ) -> bool:
-    """Run cycles until stopped. False means the bot gave up (window lost or stuck)."""
+    """Run cycles until stopped. False means the bot gave up (game window lost)."""
     failures = 0
+    resumed = False
     try:
         while True:
-            if not window_ok():
-                ctx.log("exit: game window gone or not in front")
-                return False
-            if run_cycle(ctx, cfg, once, state):
+            try:
+                if not window_ok():
+                    ctx.log("exit: game window gone or not in front")
+                    return False
+                if resumed:
+                    nav.go_home(ctx)  # the person may have left a dialog open
+                    resumed = False
+                home = run_cycle(ctx, cfg, once, state)
+            except UserActive:
+                # The cycle starts over afterwards; a scheduled feature that was cut off is not
+                # marked done, so it runs again.
+                ctx.log(f"someone is using the PC, pausing until {IDLE_RESUME_S // 60} min without input")
+                ctx.wait_idle(IDLE_RESUME_S)
+                ctx.log("no input for a while, resuming")
+                resumed = True
+                continue
+            if home:
                 failures = 0
             else:
+                # Never exit on this: the game dims the screen behind a wifi icon while it has no
+                # connection (10+ min on 2026-12-02) and reconnects by itself, so no relaunch
+                # either. One capture per streak, not one per cycle.
                 failures += 1
-                _diag(ctx, "home")
-                if failures >= MAX_HOME_FAILURES:
-                    ctx.log(f"exit: go_home failed {MAX_HOME_FAILURES} cycles in a row")
-                    return False
+                if failures == 1:
+                    _diag(ctx, "home")
+                ctx.log(f"main screen not reached ({failures} in a row), trying again next cycle")
             if once is not None or single_cycle:
                 return True
             ctx.log(f"cycle done, sleeping {cfg.delay_s}s")

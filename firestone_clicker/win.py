@@ -9,6 +9,12 @@ import sys
 import psutil
 
 PROCESS_NAMES = ("Firestone.exe",)
+# Epic's launch link (catalog namespace : item id : app name, the same on every install).
+# Starting FirestoneEos.exe directly skips the Epic login.
+LAUNCH_URI = (
+    "com.epicgames.launcher://apps/bda8d2133655435982b9118972792328%3Ae0aa26672dcb40c3a137ced30ed1f160"
+    "%3A43d4ef20fcb94eb39a864d13164fe3ca?action=launch&silent=true"
+)
 Rect = tuple[int, int, int, int]  # screen x, y, w, h
 
 
@@ -22,6 +28,7 @@ if sys.platform == "win32":
     # Per-monitor v2 DPI awareness so client rects and mss captures are in physical pixels.
     user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     _ENUM_PROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
+    kernel32.GetTickCount.restype = wt.DWORD  # the default c_int goes negative after 24.8 days
 else:  # pragma: no cover
     user32 = kernel32 = None
 
@@ -34,6 +41,12 @@ def check_client(rect: Rect) -> None:
 
 def _game_pids() -> set[int]:
     return {p.pid for p in psutil.process_iter(["name"]) if p.info["name"] in PROCESS_NAMES}
+
+
+def launch_game() -> None:
+    import os
+
+    os.startfile(LAUNCH_URI)
 
 
 def client_rect(hwnd: int) -> Rect:
@@ -100,3 +113,24 @@ def maximize(hwnd: int, timeout_s: float = 5.0) -> Rect:
 
 def is_foreground(hwnd: int) -> bool:
     return user32.GetForegroundWindow() == hwnd
+
+
+class _LastInput(ctypes.Structure):
+    _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
+
+
+def tick_ms() -> int:
+    return kernel32.GetTickCount()
+
+
+def last_input_ms() -> int:
+    """GetTickCount value of the last keyboard or mouse input from anyone (the bot included)."""
+    li = _LastInput(ctypes.sizeof(_LastInput), 0)
+    user32.GetLastInputInfo(ctypes.byref(li))
+    return li.dwTime
+
+
+def ms_between(earlier: int, later: int) -> int:
+    """later - earlier for two 32-bit tick counts, correct across the 49.7-day wrap."""
+    d = (later - earlier) & 0xFFFFFFFF
+    return d - 0x100000000 if d >= 0x80000000 else d

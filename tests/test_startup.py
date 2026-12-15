@@ -1,0 +1,101 @@
+from conftest import blank, paint
+
+from firestone_clicker import atlas, startup, win
+from firestone_clicker.ctx import FakeCtx
+
+CLAIM = (833, 856, 1086, 937)  # Offline progress Claim, live 2026-11-20
+
+
+def _offline():
+    s = blank()
+    paint(s, atlas.OFFLINE_OPEN.rect, 0xDCC0A5)
+    paint(s, CLAIM, 0x0AA008)
+    paint(s, (920, 880, 1000, 910), 0xFFFFFF)
+    return s
+
+
+def _settings():
+    s = blank()
+    paint(s, atlas.MM_SETTINGS_OPEN.rect, 0x285483)
+    return s
+
+
+def _claims(c):
+    return [p for p in c.clicks if CLAIM[0] <= p[0] <= CLAIM[2] and CLAIM[1] <= p[1] <= CLAIM[3]]
+
+
+def test_settle_claims_offline_progress_then_reaches_main():
+    # Claim -> main screen, big X -> settings window (proof of main), settings X -> main
+    c = FakeCtx([_offline(), blank(), _settings(), blank()])
+    assert startup.settle(c) is True
+    assert len(_claims(c)) == 1
+    assert "startup: offline progress claimed" in c.logs
+
+
+def test_settle_without_popup_does_not_click_claim():
+    c = FakeCtx([blank(), _settings(), blank()])
+    assert startup.settle(c) is True
+    assert not _claims(c)
+
+
+def test_settle_ignores_a_green_button_without_the_popup():
+    s = blank()
+    paint(s, CLAIM, 0x0AA008)
+    c = FakeCtx([s] * 3)
+    startup.settle(c)
+    assert not _claims(c)
+
+
+def test_settle_gives_up_when_main_is_never_reached():
+    c = FakeCtx([blank()])
+    assert startup.settle(c) is False
+    assert c.saved == ["diag/startup_stuck.png"]
+
+
+def _window(monkeypatch, hwnds, launch_result=True):
+    """A Window whose game window is found per `hwnds` (one entry per lookup; the last repeats)."""
+    seq = list(hwnds)
+    launched = []
+    monkeypatch.setattr(win, "find_game_window", lambda: seq.pop(0) if len(seq) > 1 else seq[0])
+    monkeypatch.setattr(win, "is_foreground", lambda hwnd: True)
+    monkeypatch.setattr(startup, "launch", lambda ctx, wait_s: launched.append(wait_s) or launch_result)
+    return startup.Window(FakeCtx([blank()]), 30), launched
+
+
+def test_window_present_is_ok_without_a_launch(monkeypatch):
+    w, launched = _window(monkeypatch, [7])
+    assert w.ok() is True and launched == []
+
+
+def test_window_gone_starts_the_game_again(monkeypatch):
+    w, launched = _window(monkeypatch, [None, 7])
+    assert w.ok() is True and launched == [30]
+
+
+def test_window_gives_up_when_the_launch_fails(monkeypatch):
+    w, launched = _window(monkeypatch, [None], launch_result=False)
+    assert w.ok() is False and launched == [30]
+
+
+def test_window_stops_after_three_starts_in_a_row(monkeypatch):
+    # Every check finds the game gone, even though each launch brought a window up.
+    seq = [None, 7] * 3 + [None]
+    w, launched = _window(monkeypatch, seq)
+    assert [w.ok() for _ in range(4)] == [True, True, True, False]
+    assert len(launched) == 3
+
+
+def test_a_surviving_window_resets_the_launch_count(monkeypatch):
+    w, launched = _window(monkeypatch, [None, 7, 7, None, 7, 7, None, 7, 7, None, 7])
+    assert [w.ok() for _ in range(7)] == [True] * 7
+    assert len(launched) == 4
+
+
+def test_launch_reports_a_missing_epic_launcher(monkeypatch):
+    def boom():
+        raise OSError("no application is associated")
+
+    monkeypatch.setattr(win, "launch_game", boom)
+    c = FakeCtx([blank()])
+    assert startup.launch(c, 30) is False
+    assert any("could not start the game" in m for m in c.logs)

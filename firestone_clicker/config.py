@@ -37,6 +37,7 @@ def _all_on(keys: tuple[str, ...]) -> dict[str, bool]:
 @dataclass
 class Config:
     delay_s: int = 60
+    launch_wait_s: int = 30
     features: dict[str, bool] = field(default_factory=lambda: _all_on(FEATURE_KEYS))
     alchemist: dict[str, bool] = field(default_factory=lambda: _all_on(ALCHEMIST_KEYS))
     heroes: dict[str, bool] = field(default_factory=lambda: _all_on(HERO_KEYS))
@@ -85,6 +86,9 @@ def load(path: Path) -> Config:
         return cfg
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     cfg.delay_s = int(data.get("delay_s", cfg.delay_s))
+    cfg.launch_wait_s = int(data.get("launch_wait_s", cfg.launch_wait_s))
+    if not 5 <= cfg.launch_wait_s <= 600:
+        raise ValueError("launch_wait_s must be 5 to 600 seconds")
     _merge(cfg.features, data.get("features", {}), "features")
     _merge(cfg.alchemist, data.get("alchemist", {}), "alchemist")
     _merge(cfg.heroes, data.get("heroes", {}), "heroes")

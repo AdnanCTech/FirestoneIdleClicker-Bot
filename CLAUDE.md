@@ -1,7 +1,7 @@
 # FireStoneClicker
 
 Minimal Windows bot for "Firestone - Idle Clicker Online RPG" (Epic build). Pixel probes + simulated input, no
-OCR, no GUI, no relaunch. Replaces the bloated Lutakh/firestone-bot with only what the owner
+OCR, no GUI. Replaces the bloated Lutakh/firestone-bot with only what the owner
 needs. Design: `docs/superpowers/specs/2026-11-04-firestone-clicker-design.md`. Build plan and
 ledger of decisions: `docs/superpowers/plans/2026-11-04-firestone-clicker.md`, `diag/sdd-ledger.md`.
 
@@ -29,12 +29,28 @@ ledger of decisions: `docs/superpowers/plans/2026-11-04-firestone-clicker.md`, `
 ## Run / test
 - `uv run python -m firestone_clicker` loops until Win+Esc or Ctrl+C. `--once <feature>` runs one
   feature, `--dry-run` runs one cycle with input disabled. Logs to terminal and `bot.log`,
-  failure captures to `diag/`. Exit code 1 means it gave up (window lost or stuck).
-- `uv run pytest -q` (137 tests, ~12 s). Tests paint fake screens; no game needed.
+  failure captures to `diag/`. Exit code 1 means it gave up (window lost). A failed `go_home` never exits:
+  the cycle ends early and the next one tries again (a lost connection dims the screen behind a wifi icon; the game reconnects by itself, so no relaunch).
+- `uv run pytest -q` (151 tests, ~16 s). Tests paint fake screens; no game needed.
 - `uv run python tools/probe_check.py` prints FOUND/missing for every atlas probe on the live
   screen and draws them on `diag/probe_check.png`. `tools/smoke.py` checks window + capture.
-- Game must be running. The bot finds `Firestone.exe`, maximizes it and waits until the client
-  is 1920x1009 (Unity resizes lazily). Works on a second monitor at negative coordinates.
+- The bot finds `Firestone.exe`, maximizes it and waits until the client is 1920x1009 (Unity
+  resizes lazily). Works on a second monitor at negative coordinates.
+- Game not running (`startup.py`): the bot opens Epic's launch link (`win.LAUNCH_URI`; starting
+  `FirestoneEos.exe` directly skips the Epic login), sleeps `launch_wait_s` (default 30), binds
+  the window (polls 90 s more for a cold launcher) and `settle`s: an "Offline progress" popup
+  with no X covers the main screen until its green Claim is pressed (probed with
+  `OFFLINE_OPEN`), then `go_home`. Live 2026-11-20 with Epic already open: window after 5 s,
+  popup by 19 s; no other startup popup seen yet (a stuck start saves `diag/startup_stuck.png`).
+  `startup.Window.ok` is the loop's window check and relaunches when the window is gone, at
+  most 3 times in a row. It runs at the start of a cycle, so after a crash the bot first
+  fails `go_home`, sleeps `delay_s`, then relaunches. `--check` and `--dry-run` never launch.
+
+- Person at the PC: `LiveCtx` checks `GetLastInputInfo` before every click/move/drag/key and
+  raises `UserActive` when input is newer than the bot's own last input + `USER_MARGIN_MS`
+  (1 s). `loop.main` then logs, `wait_idle(IDLE_RESUME_S=300)`, `go_home` and restarts the cycle.
+  Measured 2026-12-12: pynput key taps stamp the idle timer at the moment they are sent; cursor
+  moves (SetCursorPos) do not stamp it. Remote-desktop input not yet tried.
 
 ## Layout
 - `atlas.py` every coordinate/colour, grouped per feature, with "measured live" notes.
@@ -102,8 +118,12 @@ ledger of decisions: `docs/superpowers/plans/2026-11-04-firestone-clicker.md`, `
 
 - Research: columns unlock on levels in the column before (varies, often 8), so the pick is
   the rightmost column with blue boxes, lowest progress bar first (`research.pick_box`, bar
-  fill measured from yellow vs dark track pixels; the "15/60" text inflates the ratio a
-  little but keeps the order). The tree pans by dragging along y 840 (empty band) and keeps
+  fill measured from yellow vs dark track pixels). The "36/60" text covers the bar from about
+  35 % to 65 % (roughly 21/60 to 39/60) and hides where the fill ends, so every box in that
+  range measures about 0.5 and the top box wins the tie: on a two-box column the top one runs
+  alone through that range, then the bottom one catches up (live 2026-11-20, Tree XII: Rage
+  36/60 read 0.52, Mana 30/60 read 0.54). The owner chose to leave this as is. Running boxes
+  turn gold and are not matched as available. The tree pans by dragging along y 840 (empty band) and keeps
   its position between opens, so each pass drags to the right end first (view unchanged =
   end), then one column back at a time until a box is found. Never use the arrows next to
   the tree name: they switch trees.

@@ -7,8 +7,8 @@ import logging
 import sys
 from pathlib import Path
 
-from firestone_clicker import __version__, check, config, loop, paths, schedule, win
-from firestone_clicker.ctx import LiveCtx, install_hotkey
+from firestone_clicker import __version__, check, config, loop, paths, schedule, startup, win
+from firestone_clicker.ctx import LiveCtx, Stopped, UserActive, install_hotkey
 
 
 def _parse(base: Path) -> argparse.Namespace:
@@ -72,39 +72,43 @@ def main() -> int:
         print(f"settings.toml problem: {e}")
         _pause_if_frozen()
         return 2
+    import os
+
+    os.chdir(base)  # diag/ captures land next to the exe
+    ctx = LiveCtx(dry_run=args.dry_run)
+    install_hotkey(ctx.stop)
     try:
-        ctx = LiveCtx.connect(dry_run=args.dry_run)
+        ctx.bind()
     except win.BadWindow as e:
         msg = str(e)
-        if "not found" in msg:
-            print("Firestone is not running. Start the game, reach the main screen, then run this again.")
-        else:
+        if "not found" not in msg:
             print(f"Game window is the wrong size: {msg}")
             print("Needs a 1920x1080 monitor at 100% display scaling with the game windowed.")
-        _pause_if_frozen()
-        return 2
+            _pause_if_frozen()
+            return 2
+        # --check only reports and a dry run cannot click through the startup popup.
+        started = False
+        if not args.check and not args.dry_run:
+            try:
+                started = startup.launch(ctx, cfg.launch_wait_s)
+            except (Stopped, KeyboardInterrupt):
+                return 0
+            except UserActive:
+                started = True  # the window is bound; the loop pauses for the person and settles after
+
+        if not started:
+            print("Firestone is not running. Start the game, reach the main screen, then run this again.")
+            _pause_if_frozen()
+            return 2
     if args.check:
         code = _run_check(ctx, base)
         _pause_if_frozen()
         return code
-    install_hotkey(ctx.stop)
     ctx.log(f"FirestoneClicker {__version__} connected, client offset {ctx.offset}, dry_run={args.dry_run}. Win+Esc or Ctrl+C stops.")
 
-    def window_ok() -> bool:
-        # The game must be the foreground window: pynput sends to whatever has focus.
-        hwnd = win.find_game_window()
-        if hwnd is None:
-            return False
-        if not win.is_foreground(hwnd):
-            win.activate(hwnd)
-            ctx.sleep(500)
-        return win.is_foreground(hwnd)
-
-    import os
-
-    os.chdir(base)  # diag/ captures from loop.py land next to the exe
     state = schedule.State(base / "state.json")
-    ok = loop.main(ctx, cfg, once=args.once, single_cycle=args.dry_run, window_ok=window_ok, state=state)
+    window = startup.Window(ctx, cfg.launch_wait_s)
+    ok = loop.main(ctx, cfg, once=args.once, single_cycle=args.dry_run, window_ok=window.ok, state=state)
     if not ok:
         _pause_if_frozen()
     return 0 if ok else 1
