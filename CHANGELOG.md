@@ -3,6 +3,33 @@
 The section for a version becomes the GitHub release notes. Write it for players, not for
 developers: what the bot now does differently, what was fixed, what to change in settings.
 
+## 0.2.0 - 2026-12-16
+
+**New**
+- Starts the game for you: if Firestone is not running, the bot opens it through Epic,
+  claims the Offline progress popup and carries on. Set `launch_wait_s` (default 30)
+  if your PC needs longer to load the game.
+- Pauses while you use the PC: any mouse or keyboard input stops the bot, and it
+  picks up again after 5 minutes without input.
+- Map: when squads are still idle after checking the visible missions, the bot looks
+  across the whole map, then puts the view back where it was. The Titan volcano is
+  now recognised and opened first, before Monster, Naval and Dragon missions.
+
+**Changed**
+- Campaign loot and Engineer now claim 6 hours after the last claim (`every_h = 6`)
+  instead of at fixed hours. An old `run_at` under `[campaign_loot]` or `[engineer]`
+  in your settings.toml is ignored; add `every_h` there to change the 6 hours.
+- The bot no longer quits when it gets stuck or the game is not in front (locked
+  screen, lost connection); it tries again next cycle. It only stops if the game
+  closes and fails to come back after 3 starts.
+
+**Fixed**
+- Map: a leftover popup could hide the idle banner and leave the map scrolled off
+  the continent overnight.
+- Map: a speck of colour no longer opens mission popups every cycle when there is
+  no idle banner.
+- Market: the daily Check In was missed in week 1 of the calendar.
+
 ## 0.1.4 - 2026-11-12
 
 **New**
