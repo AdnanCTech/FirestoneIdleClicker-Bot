@@ -10,7 +10,7 @@ from pathlib import Path
 
 from firestone_clicker import nav, schedule
 from firestone_clicker.config import Config
-from firestone_clicker.ctx import Ctx, Stopped, UserActive
+from firestone_clicker.ctx import Ctx, Stopped, UserActive, WindowNotReady
 from firestone_clicker.features import (
     alchemist,
     arena,
@@ -129,7 +129,7 @@ def main(
         while True:
             try:
                 if not window_ok():
-                    ctx.log("exit: game window gone or not in front")
+                    ctx.log("exit: game window gone")
                     return False
                 if resumed:
                     nav.go_home(ctx)  # the person may have left a dialog open
@@ -142,6 +142,13 @@ def main(
                 ctx.wait_idle(IDLE_RESUME_S)
                 ctx.log("no input for a while, resuming")
                 resumed = True
+                continue
+            except WindowNotReady as e:
+                # A locked screen refuses SetForegroundWindow until it is unlocked: wait it out.
+                ctx.log(f"{e}, trying again next cycle")
+                if once is not None or single_cycle:
+                    return False
+                ctx.sleep(cfg.delay_s * 1000)
                 continue
             if home:
                 failures = 0

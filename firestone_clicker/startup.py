@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from firestone_clicker import atlas, nav, vision, win
 from firestone_clicker.atlas import Point
-from firestone_clicker.ctx import Ctx
+from firestone_clicker.ctx import Ctx, WindowNotReady
 
 WINDOW_TIMEOUT_S = 90  # on top of the configured wait: a cold Epic launcher, or a patch check
 WINDOW_POLL_S = 5
@@ -63,22 +63,25 @@ class Window:
         self.launches = 0  # in a row; a window that is still there at the next check resets it
 
     def ok(self) -> bool:
+        """False only after MAX_LAUNCHES starts in a row; WindowNotReady means try next cycle."""
         hwnd = win.find_game_window()
         if hwnd is None:
             if self.launches >= MAX_LAUNCHES:
                 self.ctx.log(f"game gone again after {MAX_LAUNCHES} starts in a row")
                 return False
             self.launches += 1
-            self.ctx.log("game window gone")
+            self.ctx.log(f"game window gone (start {self.launches} of {MAX_LAUNCHES})")
             if not launch(self.ctx, self.wait_s):
-                return False
+                raise WindowNotReady("game did not start")
             hwnd = win.find_game_window()
             if hwnd is None:
-                return False
+                raise WindowNotReady("game started but its window is gone")
         else:
             self.launches = 0
         # The game must be the foreground window: pynput sends to whatever has focus.
         if not win.is_foreground(hwnd):
             win.activate(hwnd)
             self.ctx.sleep(500)
-        return win.is_foreground(hwnd)
+        if not win.is_foreground(hwnd):
+            raise WindowNotReady("game not in front (screen locked or another window on top)")
+        return True

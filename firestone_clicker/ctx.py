@@ -22,6 +22,10 @@ class UserActive(Exception):
     """Someone used the mouse or keyboard since the bot's last input."""
 
 
+class WindowNotReady(Exception):
+    """The game cannot take input this cycle (not in front, or a start failed); try the next one."""
+
+
 # Windows counts the bot's own clicks as input too, so only input this long after the bot's
 # last one is taken as a person: it covers the delay before Windows stamps a sent click.
 USER_MARGIN_MS = 1000

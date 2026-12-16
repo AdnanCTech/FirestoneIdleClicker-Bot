@@ -2,7 +2,7 @@ from conftest import blank, paint
 
 from firestone_clicker import atlas, loop
 from firestone_clicker.config import Config
-from firestone_clicker.ctx import FakeCtx, UserActive
+from firestone_clicker.ctx import FakeCtx, UserActive, WindowNotReady
 
 
 def _home_ok():
@@ -66,6 +66,25 @@ def test_main_exits_when_window_check_fails(monkeypatch):
     c = FakeCtx([_home_ok()] * 20)
     assert loop.main(c, cfg, once=None, window_ok=lambda: False) is False
     assert calls == [] and c.logs[-1].startswith("exit: game window")
+
+
+def test_main_waits_while_the_game_is_not_in_front(monkeypatch):
+    calls = []
+    monkeypatch.setattr(loop, "FEATURES", [("a", lambda c, f: calls.append("a"))])
+    cfg = Config()
+    cfg.features["a"] = True
+    checks = []
+
+    def window_ok():
+        checks.append(1)
+        if len(checks) <= 3:
+            raise WindowNotReady("game not in front")
+        return len(checks) == 4
+
+    c = FakeCtx([_home_ok()] * 20)
+    assert loop.main(c, cfg, once=None, window_ok=window_ok) is False
+    assert sum("game not in front, trying again next cycle" in m for m in c.logs) == 3
+    assert calls == ["a"]
 
 
 def test_pauses_for_a_person_then_starts_the_cycle_again(monkeypatch):

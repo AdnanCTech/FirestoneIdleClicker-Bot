@@ -1,7 +1,8 @@
+import pytest
 from conftest import blank, paint
 
 from firestone_clicker import atlas, startup, win
-from firestone_clicker.ctx import FakeCtx
+from firestone_clicker.ctx import FakeCtx, WindowNotReady
 
 CLAIM = (833, 856, 1086, 937)  # Offline progress Claim, live 2026-11-20
 
@@ -72,9 +73,21 @@ def test_window_gone_starts_the_game_again(monkeypatch):
     assert w.ok() is True and launched == [30]
 
 
-def test_window_gives_up_when_the_launch_fails(monkeypatch):
+def test_a_failed_launch_is_retried_next_cycle_up_to_three_times(monkeypatch):
     w, launched = _window(monkeypatch, [None], launch_result=False)
-    assert w.ok() is False and launched == [30]
+    for _ in range(3):
+        with pytest.raises(WindowNotReady):
+            w.ok()
+    assert w.ok() is False and len(launched) == 3
+
+
+def test_window_not_in_front_is_retried_not_given_up(monkeypatch):
+    w, launched = _window(monkeypatch, [7])
+    monkeypatch.setattr(win, "is_foreground", lambda hwnd: False)
+    monkeypatch.setattr(win, "activate", lambda hwnd: None)
+    with pytest.raises(WindowNotReady, match="not in front"):
+        w.ok()
+    assert launched == []
 
 
 def test_window_stops_after_three_starts_in_a_row(monkeypatch):

@@ -43,7 +43,9 @@ ledger of decisions: `docs/superpowers/plans/2026-11-04-firestone-clicker.md`, `
   `OFFLINE_OPEN`), then `go_home`. Live 2026-11-20 with Epic already open: window after 5 s,
   popup by 19 s; no other startup popup seen yet (a stuck start saves `diag/startup_stuck.png`).
   `startup.Window.ok` is the loop's window check and relaunches when the window is gone, at
-  most 3 times in a row. It runs at the start of a cycle, so after a crash the bot first
+  most 3 times in a row (a failed start is retried next cycle; only a 4th gone window exits).
+  A window it cannot bring to the front (locked screen) never exits: `WindowNotReady` skips
+  the cycle and the next one tries again. It runs at the start of a cycle, so after a crash the bot first
   fails `go_home`, sleeps `delay_s`, then relaunches. `--check` and `--dry-run` never launch.
 
 - Person at the PC: `LiveCtx` checks `GetLastInputInfo` before every click/move/drag/key and
