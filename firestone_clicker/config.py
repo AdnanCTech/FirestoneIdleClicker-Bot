@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+log = logging.getLogger("firestone")
 
 FEATURE_KEYS = (
     "expeditions",
@@ -71,7 +74,10 @@ def _hours(data: dict, section: str, default: list[int]) -> list[int]:
 
 def _every(data: dict, section: str, default: int) -> int:
     section_data = data.get(section, {})
-    unknown = set(section_data) - {"every_h"}
+    if "run_at" in section_data:
+        # Up to 0.1.4 these sections took run_at; settings files kept from then must still load.
+        log.warning(f"settings.toml: [{section}] run_at is no longer used, ignored (every_h sets the timing)")
+    unknown = set(section_data) - {"every_h", "run_at"}
     if unknown:
         raise ValueError(f"unknown key [{section}] {sorted(unknown)[0]}")
     hours = int(section_data.get("every_h", default))

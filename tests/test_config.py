@@ -61,6 +61,16 @@ def test_every_h_for_loot_and_engineer(tmp_path):
     p.write_text("[engineer]\nevery_h = 0\n", encoding="utf-8")
     with pytest.raises(ValueError):
         config.load(p)
-    p.write_text("[engineer]\nrun_at = [1]\n", encoding="utf-8")
+    p.write_text("[engineer]\nbogus = 1\n", encoding="utf-8")
     with pytest.raises(ValueError):
         config.load(p)
+
+
+def test_old_run_at_on_loot_and_engineer_is_ignored(tmp_path, caplog):
+    p = tmp_path / "settings.toml"
+    p.write_text(
+        "[campaign_loot]\nrun_at = [1, 7, 13, 19]\n[engineer]\nrun_at = [1, 7]\nevery_h = 8\n", encoding="utf-8"
+    )
+    cfg = config.load(p)
+    assert cfg.campaign_loot_every_h == 6 and cfg.engineer_every_h == 8
+    assert sum("run_at is no longer used" in r.message for r in caplog.records) == 2
