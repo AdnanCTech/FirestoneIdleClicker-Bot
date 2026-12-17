@@ -144,7 +144,7 @@ def main(
                 resumed = True
                 continue
             except WindowNotReady as e:
-                # A locked screen refuses SetForegroundWindow until it is unlocked: wait it out.
+                # A locked screen takes no focus, not even from a click, until it is unlocked: wait it out.
                 ctx.log(f"{e}, trying again next cycle")
                 if once is not None or single_cycle:
                     return False

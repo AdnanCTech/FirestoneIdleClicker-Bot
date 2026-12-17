@@ -45,7 +45,9 @@ ledger of decisions: `docs/superpowers/plans/2026-11-04-firestone-clicker.md`, `
   `startup.Window.ok` is the loop's window check and relaunches when the window is gone, at
   most 3 times in a row (a failed start is retried next cycle; only a 4th gone window exits).
   A window it cannot bring to the front (locked screen) never exits: `WindowNotReady` skips
-  the cycle and the next one tries again. It runs at the start of a cycle, so after a crash the bot first
+  the cycle and the next one tries again. When `SetForegroundWindow` is refused (seen all night
+  2026-12-16 after a RustDesk session, screen unlocked) it clicks the game's own title bar
+  (`GAME_CAPTION`), and a failure logs the window that was in front (title, exe, elevated). It runs at the start of a cycle, so after a crash the bot first
   fails `go_home`, sleeps `delay_s`, then relaunches. `--check` and `--dry-run` never launch.
 
 - Person at the PC: `LiveCtx` checks `GetLastInputInfo` before every click/move/drag/key and

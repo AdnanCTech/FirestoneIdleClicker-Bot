@@ -85,9 +85,26 @@ def test_window_not_in_front_is_retried_not_given_up(monkeypatch):
     w, launched = _window(monkeypatch, [7])
     monkeypatch.setattr(win, "is_foreground", lambda hwnd: False)
     monkeypatch.setattr(win, "activate", lambda hwnd: None)
-    with pytest.raises(WindowNotReady, match="not in front"):
+    monkeypatch.setattr(win, "foreground_desc", lambda: "'RustDesk' (rustdesk.exe, elevated: yes)")
+    with pytest.raises(WindowNotReady, match="in front: 'RustDesk'"):
         w.ok()
     assert launched == []
+    assert w.ctx.clicks == [(atlas.GAME_CAPTION.x, atlas.GAME_CAPTION.y)]
+
+
+def test_refused_focus_is_taken_by_a_title_bar_click(monkeypatch):
+    w, _ = _window(monkeypatch, [7])
+    monkeypatch.setattr(win, "is_foreground", lambda hwnd: bool(w.ctx.clicks))
+    monkeypatch.setattr(win, "activate", lambda hwnd: None)
+    monkeypatch.setattr(win, "foreground_desc", lambda: "'Notepad'")
+    assert w.ok() is True
+    assert w.ctx.clicks == [(atlas.GAME_CAPTION.x, atlas.GAME_CAPTION.y)]
+    assert any("title-bar click (was 'Notepad')" in m for m in w.ctx.logs)
+
+
+def test_window_already_in_front_is_not_clicked(monkeypatch):
+    w, _ = _window(monkeypatch, [7])
+    assert w.ok() is True and w.ctx.clicks == []
 
 
 def test_window_stops_after_three_starts_in_a_row(monkeypatch):

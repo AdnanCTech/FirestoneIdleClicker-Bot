@@ -115,6 +115,42 @@ def is_foreground(hwnd: int) -> bool:
     return user32.GetForegroundWindow() == hwnd
 
 
+def _elevated(pid: int) -> str:
+    h = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return "unknown"
+    try:
+        token = wt.HANDLE()
+        if not ctypes.windll.advapi32.OpenProcessToken(h, 0x0008, ctypes.byref(token)):  # TOKEN_QUERY
+            return "unknown"
+        try:
+            value, size = wt.DWORD(), wt.DWORD()
+            ok = ctypes.windll.advapi32.GetTokenInformation(  # 20 = TokenElevation
+                token, 20, ctypes.byref(value), ctypes.sizeof(value), ctypes.byref(size)
+            )
+            return ("yes" if value.value else "no") if ok else "unknown"
+        finally:
+            kernel32.CloseHandle(token)
+    finally:
+        kernel32.CloseHandle(h)
+
+
+def foreground_desc() -> str:
+    """Title, exe and elevation of the foreground window, for the log."""
+    fg = user32.GetForegroundWindow()
+    if not fg:
+        return "no foreground window"
+    buf = ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(fg, buf, 256)
+    pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(fg, ctypes.byref(pid))
+    try:
+        exe = psutil.Process(pid.value).name()
+    except psutil.Error:
+        exe = f"pid {pid.value}"
+    return f"{buf.value!r} ({exe}, elevated: {_elevated(pid.value)})"
+
+
 class _LastInput(ctypes.Structure):
     _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
 

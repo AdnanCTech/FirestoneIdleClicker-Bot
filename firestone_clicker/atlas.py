@@ -52,6 +52,10 @@ AWAKEN_GREEN = 0x0A9F05
 DIALOG_RING = 0xFF6109
 DIALOG_X_CROSS = 0xFFF9CE
 
+# Empty middle of the game window's own title bar (logical y 8-30 when maximized, live
+# 2026-12-17). Clicked to take focus when Windows refuses SetForegroundWindow.
+GAME_CAPTION = Point(960, 19)
+
 # Navigation. BIG_CLOSE is a dialog's X; on the main screen that spot is the settings gear.
 BIG_CLOSE = Point(1851, 84)
 SETTINGS_CLOSE = Point(1725, 116)

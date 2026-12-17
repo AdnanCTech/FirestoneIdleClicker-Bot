@@ -79,9 +79,18 @@ class Window:
         else:
             self.launches = 0
         # The game must be the foreground window: pynput sends to whatever has focus.
-        if not win.is_foreground(hwnd):
-            win.activate(hwnd)
-            self.ctx.sleep(500)
-        if not win.is_foreground(hwnd):
-            raise WindowNotReady("game not in front (screen locked or another window on top)")
-        return True
+        if win.is_foreground(hwnd):
+            return True
+        win.activate(hwnd)
+        self.ctx.sleep(500)
+        if win.is_foreground(hwnd):
+            return True
+        # Windows refused the focus change: overnight 2026-12-16, after a RustDesk session, every
+        # cycle failed this way with the screen unlocked. A real click always takes focus.
+        front = win.foreground_desc()
+        self.ctx.click(atlas.GAME_CAPTION.x, atlas.GAME_CAPTION.y)
+        self.ctx.sleep(500)
+        if win.is_foreground(hwnd):
+            self.ctx.log(f"game brought to front by a title-bar click (was {front})")
+            return True
+        raise WindowNotReady(f"game not in front (in front: {win.foreground_desc()})")
