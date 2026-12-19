@@ -78,6 +78,12 @@ class Window:
                 raise WindowNotReady("game started but its window is gone")
         else:
             self.launches = 0
+        # A remote session (RustDesk, 2026-12-18) left the game restored to a small window and
+        # every cycle clicked where it used to be. Before the focus check: its click aims here too.
+        try:
+            self.ctx.fit(hwnd)
+        except win.BadWindow as e:
+            raise WindowNotReady(f"game window cannot be maximized: {e}") from e
         # The game must be the foreground window: pynput sends to whatever has focus.
         if win.is_foreground(hwnd):
             return True

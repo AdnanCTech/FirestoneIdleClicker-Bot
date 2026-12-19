@@ -111,6 +111,15 @@ def maximize(hwnd: int, timeout_s: float = 5.0) -> Rect:
             time.sleep(0.25)
 
 
+def is_fit(hwnd: int) -> bool:
+    """Maximized at the reference client size."""
+    try:
+        check_client(client_rect(hwnd))
+    except BadWindow:
+        return False
+    return bool(user32.IsZoomed(hwnd))
+
+
 def is_foreground(hwnd: int) -> bool:
     return user32.GetForegroundWindow() == hwnd
 

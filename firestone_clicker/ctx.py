@@ -62,6 +62,10 @@ class Ctx:
         """Block until nobody has touched the mouse or keyboard for `s` seconds."""
         raise NotImplementedError
 
+    def fit(self, hwnd: int) -> None:
+        """Make sure the game window is maximized and coordinates point at it."""
+        raise NotImplementedError
+
     def log(self, msg: str) -> None:
         log.info(msg)
 
@@ -87,6 +91,15 @@ class LiveCtx(Ctx):
         win.activate(hwnd)
         self.hwnd = hwnd
         self.attach(win.maximize(hwnd))
+
+    def fit(self, hwnd: int) -> None:
+        """Maximize the game again if it was restored or resized, and re-aim at its client area."""
+        if win.is_fit(hwnd):
+            self.attach(win.client_rect(hwnd))
+        else:
+            self.log(f"game window not maximized ({win.client_rect(hwnd)}), maximizing it again")
+            self.attach(win.maximize(hwnd))
+        self.hwnd = hwnd
 
     @classmethod
     def connect(cls, dry_run: bool = False) -> "LiveCtx":
@@ -232,6 +245,7 @@ class FakeCtx(Ctx):
         self.logs: list[str] = []
         self.saved: list[str] = []
         self.idle_waits: list[int] = []
+        self.fits: list[int] = []
 
     def grab(self, rect: Rect) -> np.ndarray:
         x1, y1, x2, y2 = rect
@@ -261,6 +275,9 @@ class FakeCtx(Ctx):
 
     def wait_idle(self, s: int) -> None:
         self.idle_waits.append(s)
+
+    def fit(self, hwnd: int) -> None:
+        self.fits.append(hwnd)
 
     def log(self, msg: str) -> None:
         self.logs.append(msg)

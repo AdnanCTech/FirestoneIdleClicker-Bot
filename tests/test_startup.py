@@ -107,6 +107,30 @@ def test_window_already_in_front_is_not_clicked(monkeypatch):
     assert w.ok() is True and w.ctx.clicks == []
 
 
+def test_window_is_fitted_every_check_before_the_focus_click(monkeypatch):
+    w, _ = _window(monkeypatch, [7])
+    order = []
+    w.ctx.fit = lambda hwnd: order.append(("fit", hwnd))
+    w.ctx.click = lambda x, y: order.append(("click", x, y))
+    monkeypatch.setattr(win, "is_foreground", lambda hwnd: len(order) > 1)
+    monkeypatch.setattr(win, "activate", lambda hwnd: None)
+    monkeypatch.setattr(win, "foreground_desc", lambda: "'Task Manager'")
+    assert w.ok() is True
+    assert order == [("fit", 7), ("click", atlas.GAME_CAPTION.x, atlas.GAME_CAPTION.y)]
+
+
+def test_window_that_cannot_be_maximized_is_retried_next_cycle(monkeypatch):
+    w, launched = _window(monkeypatch, [7])
+
+    def bad(hwnd):
+        raise win.BadWindow("client is 1280x700")
+
+    w.ctx.fit = bad
+    with pytest.raises(WindowNotReady, match="cannot be maximized: client is 1280x700"):
+        w.ok()
+    assert launched == []
+
+
 def test_window_stops_after_three_starts_in_a_row(monkeypatch):
     # Every check finds the game gone, even though each launch brought a window up.
     seq = [None, 7] * 3 + [None]
