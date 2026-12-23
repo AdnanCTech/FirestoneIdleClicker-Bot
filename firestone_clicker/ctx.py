@@ -27,8 +27,10 @@ class WindowNotReady(Exception):
 
 
 # Windows counts the bot's own clicks as input too, so only input this long after the bot's
-# last one is taken as a person: it covers the delay before Windows stamps a sent click.
-USER_MARGIN_MS = 1000
+# last one is taken as a person: it covers the delay before Windows stamps a sent click
+# (0-15 ms, measured 2026-12-22). It was 1000 ms, longer than the 800 ms go_home leaves
+# between clicks, so a person moving the mouse there was never noticed.
+USER_MARGIN_MS = 250
 
 
 class Ctx:

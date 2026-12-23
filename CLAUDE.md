@@ -54,7 +54,7 @@ ledger of decisions: `docs/superpowers/plans/2026-11-04-firestone-clicker.md`, `
 
 - Person at the PC: `LiveCtx` checks `GetLastInputInfo` before every click/move/drag/key and
   raises `UserActive` when input is newer than the bot's own last input + `USER_MARGIN_MS`
-  (1 s). `loop.main` then logs, `wait_idle(IDLE_RESUME_S=300)`, `go_home` and restarts the cycle.
+  (250 ms; at 1 s a person moving the mouse during go_home's 800 ms clicks was never seen). `loop.main` then logs, `wait_idle(IDLE_RESUME_S=300)`, `go_home` and restarts the cycle.
   Measured 2026-12-12: pynput key taps stamp the idle timer at the moment they are sent; cursor
   moves (SetCursorPos) do not stamp it. Remote-desktop input not yet tried.
 

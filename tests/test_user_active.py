@@ -26,9 +26,20 @@ def test_the_bots_own_click_is_not_a_person(monkeypatch):
     clock = {"now": 10_000, "last": 9_000}
     c = _ctx(monkeypatch, clock)
     c.click(5, 5)
-    clock["last"] = clock["now"] + 300  # Windows stamps the sent click a little later
+    clock["last"] = clock["now"] + 100  # Windows stamps the sent click a little later
     c.click(6, 6)
     assert c._mouse.clicks == 2
+
+
+def test_a_person_between_quick_clicks_pauses(monkeypatch):
+    # go_home clicks every 800 ms; a mouse move 400 ms after a click must still count.
+    clock = {"now": 10_000, "last": 9_000}
+    c = _ctx(monkeypatch, clock)
+    c.click(5, 5)
+    clock["last"] = clock["now"] + 400
+    clock["now"] += 800
+    with pytest.raises(UserActive):
+        c.click(6, 6)
 
 
 def test_input_after_the_bots_last_click_pauses(monkeypatch):
